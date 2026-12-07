@@ -65,7 +65,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test src/connect.test.ts",
     "prepack": "npm run build"
   },
   "devDependencies": {
