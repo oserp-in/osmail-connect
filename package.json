@@ -1,0 +1,76 @@
+{
+  "name": "@oserp/osmail-connect",
+  "version": "0.1.0",
+  "description": "OS Mail Connect for Node.js: offer business email to your customers, verify OS Mail webhooks, and the osmail command-line tool.",
+  "license": "MIT",
+  "author": "OSERP <developers@oserp.in>",
+  "homepage": "https://mail.oserp.in/docs/sdk.html",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oserp-in/osmail-connect.git"
+  },
+  "bugs": {
+    "url": "https://github.com/oserp-in/osmail-connect/issues",
+    "email": "developers@oserp.in"
+  },
+  "keywords": [
+    "osmail",
+    "email",
+    "business email",
+    "connect",
+    "webhooks",
+    "cli",
+    "mcp",
+    "model context protocol",
+    "ai"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
+    }
+  },
+  "bin": {
+    "osmail": "dist/bin.js"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/cli.js",
+    "dist/cli.d.ts",
+    "dist/mcp.js",
+    "dist/mcp.d.ts",
+    "dist/bin.js",
+    "README.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/*.test.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.22.3",
+    "typescript": "^5.7.2"
+  }
+}
