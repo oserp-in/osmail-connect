@@ -106,9 +106,15 @@ const need = (flags: Flags, name: string, what: string): string => {
 const opt = (flags: Flags, name: string): string | undefined => (typeof flags[name] === 'string' ? (flags[name] as string) : undefined);
 const hint = (key: string) => `${key.slice(0, key.startsWith('osp_test_') ? 17 : 12)}…`;
 const mode = (c: OSMail) => (c.livemode ? 'LIVE' : 'TEST');
+// C0 and C1 control characters except tab and newline (ESC sequences, bell, backspace, carriage return).
+// eslint-disable-next-line no-control-regex
+export const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
 
 /** Run one command. Returns the exit code: 0 done, 1 refused or failed, 2 wrong usage. */
-export async function run(argv: string[], io: Io): Promise<number> {
+export async function run(argv: string[], given: Io): Promise<number> {
+  // Names and other fields come from OS Mail and from customers: strip terminal control
+  // codes so nothing printed can move the cursor, rewrite earlier lines or change the title.
+  const io: Io = { ...given, out: (l) => given.out(clean(l)), err: (l) => given.err(clean(l)) };
   const { positional, flags } = parseArgs(argv);
   const platform = io.platform ?? process.platform;
   const json = flags.json === true;
@@ -142,6 +148,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         await chmod(cfgPath, 0o600).catch(() => undefined);
         print(`Signed in with ${hint(key)} (${mode(c)} mode) at ${baseUrl}.\nSaved to ${cfgPath}. Anyone who can read that file can use the key.`, { saved: cfgPath, livemode: c.livemode, baseUrl });
         if (c.livemode) io.err('Note: this is a live key. While developing, a test key (osp_test_…) is safer: nothing real is created.');
+        if (opt(flags, 'key')) io.err('Note: a key typed on the command line can stay in your shell history. Next time run "osmail login" without --key, and it asks for the key without showing it.');
         return 0;
       }
       case 'logout':

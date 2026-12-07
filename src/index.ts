@@ -108,7 +108,7 @@ export class OSMail {
     }
     this.#key = key;
     this.livemode = !key.startsWith('osp_test_');
-    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+    this.baseUrl = safeBaseUrl(options.baseUrl ?? DEFAULT_BASE_URL);
     this.#timeoutMs = options.timeoutMs ?? 20_000;
     this.#fetch = options.fetch ?? globalThis.fetch;
     if (typeof this.#fetch !== 'function') throw new TypeError('OSMail: no fetch available. Use Node 18 or newer, or pass options.fetch.');
@@ -147,6 +147,8 @@ export class OSMail {
             ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           },
           ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          // The API never redirects; refusing keeps the key from being replayed to another address.
+          redirect: 'error',
           signal: AbortSignal.timeout(this.#timeoutMs),
         });
       } catch (e) {
@@ -167,6 +169,28 @@ export class OSMail {
       throw new OSMailError(res.status, err?.code ?? `HTTP_${res.status}`, err?.message ?? json?.message ?? `OS Mail answered ${res.status}.`, err?.fix ?? null, err?.details ?? null);
     }
   }
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The secret key goes in every request, so the API address must be https.
+ * Plain http is accepted only on this computer (the local sandbox).
+ */
+export function safeBaseUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new TypeError(`OSMail: the API address "${value}" is not a URL.`);
+  }
+  if (url.username || url.password) throw new TypeError('OSMail: the API address must not contain a user name or password.');
+  const local = LOCAL_HOSTS.has(url.hostname) || url.hostname.endsWith('.localhost');
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    throw new TypeError(`OSMail: the API address must use https (plain http is allowed only for localhost), so your secret key is never sent unencrypted. Got ${url.origin}.`);
+  }
+  if (url.search || url.hash) throw new TypeError('OSMail: the API address must not have a query or fragment.');
+  return url.href.replace(/\/+$/, '');
 }
 
 function query(params: Record<string, string | number | undefined>): string {
@@ -200,9 +224,13 @@ export const webhooks = {
    */
   verify(rawBody: string | Uint8Array, header: string | string[] | undefined | null, secret: string, options: { toleranceSeconds?: number; now?: number } = {}): OSMailEvent {
     if (!secret) throw new WebhookSignatureError('No webhook signing secret given.');
+    if (typeof rawBody !== 'string' && !(rawBody instanceof Uint8Array)) {
+      throw new WebhookSignatureError('Pass the raw request body (a string or Buffer), not parsed JSON. With Express: express.raw({ type: "application/json" }).');
+    }
     const body = typeof rawBody === 'string' ? rawBody : Buffer.from(rawBody).toString('utf8');
     const value = Array.isArray(header) ? header[0] : header;
     if (!value) throw new WebhookSignatureError('No OSMail-Signature header.');
+    if (value.length > 2048) throw new WebhookSignatureError('Malformed OSMail-Signature header.');
     let t = NaN;
     const v1: string[] = [];
     for (const part of value.split(',')) {

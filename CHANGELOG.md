@@ -20,3 +20,8 @@ First release.
   - exit codes 0, 1 and 2.
 - `osmail mcp`: the same features as Model Context Protocol tools for AI assistants.
 - Test keys (`osp_test_…`): practice customers; nobody is emailed or billed.
+- Security:
+  - the key is only sent over https (http only to localhost);
+  - redirects are refused;
+  - terminal control codes are removed from printed output;
+  - the MCP server tells assistants that customer data is untrusted and limits message size.

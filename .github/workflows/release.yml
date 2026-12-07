@@ -1,6 +1,7 @@
 # Publishes to npm when a version tag (v1.2.3) is pushed. Uses npm trusted publishing:
 # no npm token is stored anywhere, and the package gets a provenance statement
-# linking it to this repository and commit.
+# linking it to this repository and commit. The "npm" environment only accepts
+# version tags and waits for a maintainer's approval.
 name: Release
 
 on:
@@ -9,19 +10,29 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: npm
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       - run: npm test
       - name: Tag matches package.json
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"

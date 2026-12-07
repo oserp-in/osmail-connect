@@ -5,8 +5,8 @@ import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OSMail, OSMailError, webhooks, WebhookSignatureError, type OSMailEvent } from './index.js';
-import { parseArgs, run, type Io } from './cli.js';
+import { OSMail, OSMailError, safeBaseUrl, webhooks, WebhookSignatureError, type OSMailEvent } from './index.js';
+import { clean, parseArgs, run, type Io } from './cli.js';
 
 const LIVE = `osp_3f1c2b9a-1d2e-4f50-9a7b-0c1d2e3f4a5b.${'A'.repeat(43)}`;
 const TEST = `osp_test_3f1c2b9a-1d2e-4f50-9a7b-0c1d2e3f4a5b.${'B'.repeat(43)}`;
@@ -30,6 +30,7 @@ before(async () => {
     if (key !== LIVE && key !== TEST) return no(401, 'UNAUTHENTICATED', 'Missing or invalid credentials.');
     const live = key === LIVE;
     const url = new URL(req.url!, 'http://x');
+    if (url.pathname === '/api/v1/connect/customers/moved') { res.writeHead(302, { location: 'http://127.0.0.1:1/steal' }); return res.end(); }
     if (req.method === 'GET' && failNextGets > 0) { failNextGets--; return no(503, 'UNAVAILABLE', 'Try again.'); }
     if (req.method === 'POST' && url.pathname === '/api/v1/connect/sessions') {
       const p = JSON.parse(b);
@@ -233,4 +234,45 @@ test('osmail mcp: an AI assistant can list and call the tools over stdio', async
   assert.equal(byId(6).result.structuredContent.items[0].id, 'cus_test_1');
   assert.equal(byId(7).error.code, -32601);
   assert.equal(byId(null).error.code, -32700);
+});
+
+test('security: the key only travels over https (or to this computer), never through a redirect', async () => {
+  assert.equal(safeBaseUrl('https://mail.oserp.in/api/v1/'), 'https://mail.oserp.in/api/v1');
+  assert.equal(safeBaseUrl('http://localhost:4101/api/v1'), 'http://localhost:4101/api/v1');
+  assert.equal(safeBaseUrl('http://127.0.0.1:4101/api/v1'), 'http://127.0.0.1:4101/api/v1');
+  for (const bad of ['http://mail.oserp.in/api/v1', 'http://localhost.evil.example/', 'ftp://x', 'https://u:p@mail.oserp.in/', 'https://mail.oserp.in/?x=1', 'not a url']) {
+    assert.throws(() => new OSMail(TEST, { baseUrl: bad }), TypeError, bad);
+  }
+  const c = new OSMail(TEST, { baseUrl: base });
+  await assert.rejects(c.request('GET', '/connect/customers/moved'), { code: 'NETWORK' }, 'a redirect is refused, not followed with the key');
+  const cliHttp = await cli(['customers', '--key', TEST, '--base-url', 'http://mail.oserp.in/api/v1']);
+  assert.equal(cliHttp.code, 2);
+  assert.match(cliHttp.err, /https/);
+});
+
+test('security: webhooks.verify refuses parsed JSON and oversized headers', () => {
+  const secret = 'whsec_test_123';
+  const raw = '{"id":"evt_1"}';
+  assert.throws(() => webhooks.verify(JSON.parse(raw), webhooks.header(secret, raw), secret), (e: unknown) => e instanceof WebhookSignatureError && /raw request body/.test(e.message));
+  assert.throws(() => webhooks.verify(raw, `t=1,v1=${'a'.repeat(3000)}`, secret), /Malformed/);
+});
+
+test('security: terminal control codes from OS Mail or customers are never printed', async () => {
+  assert.equal(clean('Practice\u001b]0;pwned\u0007 Co\u001b[2K\r'), 'Practice]0;pwned Co[2K');
+  assert.equal(clean('line one\n\tline two'), 'line one\n\tline two');
+  const cfg = join(await mkdtemp(join(tmpdir(), 'osmail-')), 'c.json');
+  const r = await cli(['login', '--key', TEST], { env: { OSMAIL_CONFIG: cfg } });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /shell history/);
+});
+
+test('security: the MCP server drops an oversized message and keeps working', async () => {
+  async function* stdin() {
+    yield 'x'.repeat(1_100_000);
+    yield '\n' + JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) + '\n';
+  }
+  const r = await cli(['mcp', '--key', TEST], { stdin: stdin() });
+  const replies = r.out.split('\n').map((l) => JSON.parse(l));
+  assert.equal(replies[0].error.code, -32600);
+  assert.deepEqual(replies.find((x) => x.id === 1).result, {});
 });
