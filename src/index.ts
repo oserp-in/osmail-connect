@@ -11,7 +11,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const DEFAULT_BASE_URL = 'https://mail.oserp.in/api/v1';
 /** A signature older than this (seconds) is refused, so a captured delivery cannot be replayed later. */
 export const DEFAULT_TOLERANCE_SECONDS = 300;

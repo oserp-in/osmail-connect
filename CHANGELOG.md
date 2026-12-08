@@ -4,6 +4,11 @@ All notable changes to `@oserp/osmail-connect`. This package follows [semantic v
 
 ## Unreleased
 
+## 0.1.1 (2026-12-08)
+
+- First version published from GitHub Actions with npm trusted publishing: the npm page shows where and how it was built (provenance), and no npm token exists anywhere.
+- No code changes.
+
 ## 0.1.0 (2026-12-08)
 
 First release.

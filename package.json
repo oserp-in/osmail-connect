@@ -1,6 +1,6 @@
 {
   "name": "@oserp/osmail-connect",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OS Mail Connect for Node.js: offer business email to your customers, verify OS Mail webhooks, and the osmail command-line tool.",
   "license": "MIT",
   "author": "OSERP <developers@oserp.in>",
